@@ -25,6 +25,8 @@ stdenv.mkDerivation (finalAttrs: {
     hash = "sha256-XBeJ0pC7oEimE17Rq4GwQC3Q+1KNHxQhdlxCsfw9Yok=";
   };
 
+  patches = lib.optional stdenv.buildPlatform.isDarwin ./netem-darwin-cross.patch;
+
   postPatch = ''
     substituteInPlace Makefile \
       --replace-fail "CC := gcc" "CC ?= $CC"
