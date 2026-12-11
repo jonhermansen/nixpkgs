@@ -33,13 +33,21 @@ assert (enableCrypt -> (libxcrypt != null));
 
 let
   crossCompiling = !(stdenv.buildPlatform.canExecute stdenv.hostPlatform);
-  commonPatches = [
+  commonPatches =
     # Do not look in /usr etc. for dependencies.
-    ./no-sys-dirs.patch
-
-    ./CVE-2026-15534-1.patch
-    ./CVE-2026-15534-2.patch
-  ]
+    #
+    # Darwin-cross only skip: for crossCompiling, perl-cross's postUnpack
+    # overlays its own files on top of perl's source — including a Configure
+    # that this patch's 8 hunks no longer match. Configure isn't run on cross
+    # (configureScript = ""), so the patch is a defensive no-op there anyway.
+    # Scoped to darwin-cross (not any cross) so non-darwin builds keep the
+    # upstream patch list in the upstream order and get the upstream drv hash
+    # byte-for-byte -> cache hit from cache.nixos.org.
+    lib.optional (!(crossCompiling && stdenv.buildPlatform.isDarwin)) ./no-sys-dirs.patch
+    ++ [
+      ./CVE-2026-15534-1.patch
+      ./CVE-2026-15534-2.patch
+    ]
 
   # Fix build on Solaris on x86_64
   # See also:
