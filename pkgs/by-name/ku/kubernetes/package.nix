@@ -56,7 +56,12 @@ buildGoModule (finalAttrs: {
   buildPhase = ''
     runHook preBuild
     substituteInPlace "hack/update-generated-docs.sh" --replace "make" "make SHELL=${runtimeShell}"
-    patchShebangs ./hack ./cluster/addons/addon-manager
+    # --build: scripts in ./hack and ./cluster/addons/addon-manager RUN during the
+    # build (they invoke make and generate docs), so their shebangs must point at
+    # BUILD-platform binaries. Without --build, patchShebangs rewrites them to the
+    # HOST-platform bash, which can't execute on the build host when cross-compiling
+    # (darwin -> aarch64-linux: "cannot execute binary file" from make SHELL).
+    patchShebangs --build ./hack ./cluster/addons/addon-manager
     make "SHELL=${runtimeShell}" "WHAT=$WHAT"
     ./hack/update-generated-docs.sh
     runHook postBuild
