@@ -34,12 +34,20 @@ assert (enableCrypt -> (libxcrypt != null));
 let
   crossCompiling = !(stdenv.buildPlatform.canExecute stdenv.hostPlatform);
   commonPatches = [
-    # Do not look in /usr etc. for dependencies.
-    ./no-sys-dirs.patch
-
     ./CVE-2026-15534-1.patch
     ./CVE-2026-15534-2.patch
   ]
+
+  # Do not look in /usr etc. for dependencies.
+  #
+  # Cross-only: for crossCompiling, perl-cross's postUnpack overlays its own
+  # files on top of perl's source — including a modified Configure. no-sys-dirs
+  # targets perl's own Configure and its 8 hunks no longer find their context
+  # on the perl-cross-modified file. We skip it on cross because `configureScript`
+  # is empty there anyway (perl-cross's `configure` runs instead of Configure),
+  # so the patch is a defensive no-op; the sys-dirs concern it guards against
+  # only materializes when Configure actually runs.
+  ++ lib.optional (!crossCompiling) ./no-sys-dirs.patch
 
   # Fix build on Solaris on x86_64
   # See also:
