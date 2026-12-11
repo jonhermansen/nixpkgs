@@ -1,5 +1,6 @@
 {
   lib,
+  stdenv,
   buildGoModule,
   fetchFromGitHub,
   which,
@@ -53,10 +54,21 @@ buildGoModule (finalAttrs: {
 
   env.WHAT = toString components;
 
+  # ./hack scripts RUN during the build (make SHELL=, update-generated-docs.sh).
+  # When cross-compiling from Darwin to Linux, the default --host shebang rewrite
+  # points them at the aarch64-linux bash which can't execute on the darwin build
+  # host ("cannot execute binary file"). --build keeps them pointing at the
+  # darwin build-host bash. Scoped to darwin -> non-darwin so every other
+  # platform's buildPhase string is byte-identical to upstream (drv hash match,
+  # cache hit from cache.nixos.org).
   buildPhase = ''
     runHook preBuild
     substituteInPlace "hack/update-generated-docs.sh" --replace "make" "make SHELL=${runtimeShell}"
-    patchShebangs ./hack ./cluster/addons/addon-manager
+    patchShebangs ${
+      lib.optionalString (
+        stdenv.buildPlatform.isDarwin && !stdenv.hostPlatform.isDarwin
+      ) "--build "
+    }./hack ./cluster/addons/addon-manager
     make "SHELL=${runtimeShell}" "WHAT=$WHAT"
     ./hack/update-generated-docs.sh
     runHook postBuild
