@@ -284,6 +284,15 @@ stdenv.mkDerivation (
     + lib.optionalString (!enableThreading) ''
       # We need to do this because the bootstrap doesn't have a static libpthread
       sed -i 's,\(libswanted.*\)pthread,\1,g' Configure
+    ''
+    + lib.optionalString (crossCompiling && stdenv.buildPlatform.isDarwin) ''
+      # perl-cross's cnf/configure_tool.sh searches for bare `readelf` / `objdump`
+      # via `whichprog <name> <ENVVAR> <default>`. Darwin ships no bare readelf
+      # (it has llvm-readelf and the target-prefixed binutils). The cross stdenv
+      # DOES ship both as $targetPrefix-readelf / $targetPrefix-objdump. Honor
+      # whichprog's env-var override hook so no patch to perl-cross is needed.
+      export READELF=${stdenv.cc.targetPrefix}readelf
+      export OBJDUMP=${stdenv.cc.targetPrefix}objdump
     '';
 
     # Default perl does not support --host= & co.
